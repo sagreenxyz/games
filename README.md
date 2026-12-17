@@ -28,13 +28,21 @@ A **multiplayer browser games library** built with [Astro](https://astro.build) 
 
 ## 🃏 Games Available
 
-### Texas Hold'em Poker
+| Game | Players | Type |
+|------|---------|------|
+| [Texas Hold'em Poker](#-how-to-play--texas-holdem-poker) | 2–6 | Betting |
+| [Gin Rummy](#-how-to-play--gin-rummy) | 2 | Meld |
+| [Rummy](#-how-to-play--rummy-and-rummy-500) | 2–6 | Meld |
+| [Rummy 500](#-how-to-play--rummy-and-rummy-500) | 2–6 | Meld |
+| [Klondike Solitaire](#-how-to-play--klondike-solitaire) | Solo | Solitaire |
+| [Crazy Eights](#-how-to-play--crazy-eights) | 2–6 | Shedding |
+| [Hearts](#️-how-to-play--hearts) | 4 | Trick-taking |
+| [Spades](#️-how-to-play--spades) | 4 (2 teams) | Trick-taking |
+| [Sevens (Fan Tan)](#-how-to-play--sevens) | 2–4 | Shedding |
 
-Classic Texas Hold'em for **2–6 human players**. No computer opponents — you need real people. One player creates a room and shares the code or invite link; others join and the host starts the game.
+Every multiplayer game is for human players only — there are no computer opponents. One player creates a room and shares the code, invite link or QR code; the others join and the host starts the game. Rooms work the same way in every game (see [Starting a Room](#starting-a-room)). Klondike is single-player and needs no room.
 
-### Sevens (Fan Tan)
-
-A shedding card game for **2–4 human players**: build each suit outward from its 7 and be the first to empty your hand. Rooms, invites and joining work exactly like Poker.
+The list of games lives in `src/data/games.ts`; the home page and navigation are built from it.
 
 ---
 
@@ -235,7 +243,7 @@ First team to **500** wins (the higher score if both pass 500 in the same hand).
 
 | Layer | Technology |
 |-------|------------|
-| Site builder | [Astro 6](https://astro.build) — 100% static output |
+| Site builder | [Astro 7](https://astro.build) — 100% static output |
 | Hosting | GitHub Pages |
 | Real-time P2P | [PeerJS 1.5.5](https://peerjs.com/) (WebRTC DataChannels) |
 | Signalling | PeerJS cloud (default) — no server to run |
@@ -294,7 +302,7 @@ The host is the single source of truth. This is the host's copy; guests receive 
                | 'river'
                | 'showdown',
   round:         number,         // increments each new hand
-  dealer:        number,         // seat index 0–3 of the current dealer/button
+  dealer:        number,         // seat index of the current dealer/button
   currentPlayer: number,         // seat index whose turn it is (-1 = none)
   currentBet:    number,         // highest bet this street
   minRaise:      number,         // smallest legal raise increment right now
@@ -308,7 +316,7 @@ The host is the single source of truth. This is the host's copy; guests receive 
   streetActed:   number[],       // seats that acted since the street began / last full raise
   actionLog:     string[],       // sidebar history
   players: {
-    [seat: 0|1|2|3]: {
+    [seat: number]: {           // 0 … maxPlayers − 1
       name:        string,
       chips:       number,
       handJSON:    string,       // JSON-encoded Card[] — "[]" in other players' copies
@@ -345,13 +353,7 @@ If the host disconnects, the peer connections to other players close. There is c
 
 ### Seat Assignment
 
-Seats are assigned sequentially in join order:
-- Host → Seat 0
-- First guest to join → Seat 1
-- Second guest → Seat 2
-- Third guest → Seat 3
-
-The room holds up to 4 seats. After a player leaves and a new player joins the same code, they take the vacated seat.
+Seats are assigned in join order: the host takes seat 0, and each guest takes the lowest empty seat. Each game sets its own seat limit (`maxPlayers` in its logic file — e.g. 6 for Poker, 2 for Gin Rummy, exactly 4 for Hearts and Spades), and `room.js` turns players away once the room is full. A player who joins after someone has left takes the vacated seat.
 
 ### Blind Rotation & Action Order
 
@@ -360,7 +362,7 @@ The room holds up to 4 seats. After a player leaves and a new player joins the s
 | Players | Pre-flop action starts at |
 |---------|---------------------------|
 | 2 (heads-up) | Dealer/SB (acts before BB) |
-| 3–4 | UTG = first seat left of BB |
+| 3–6 | UTG = first seat left of BB |
 
 Post-flop action always starts with the first active player left of the dealer.
 
@@ -397,25 +399,25 @@ games/
 │
 ├── src/
 │   ├── components/
-│   │   └── GameRoom.astro           ← lobby + waiting room shell for multiplayer games
+│   │   ├── GameRoom.astro           ← lobby + waiting room shell for multiplayer games
+│   │   ├── RummyTable.astro         ← shared table markup for the meld games
+│   │   └── TrickTable.astro         ← shared 4-seat table markup for trick-taking games
 │   ├── data/
 │   │   └── games.ts                 ← game registry (home page + nav)
 │   ├── layouts/
 │   │   └── Layout.astro             ← shared HTML shell, header, footer
 │   ├── pages/
 │   │   ├── index.astro              ← home / game-selection page
-│   │   ├── poker/
-│   │   │   └── index.astro          ← poker page: lobby + waiting room + table HTML
-│   │   └── sevens/
-│   │       └── index.astro          ← sevens page
+│   │   └── <slug>/index.astro       ← one page per game: poker, gin, rummy, rummy500,
+│   │                                   klondike, crazy-eights, hearts, spades, sevens
 │   └── styles/
 │       └── global.css               ← CSS variables, buttons, cards, badges
 │
 ├── tests/
-│   ├── unit/                        ← Node unit tests for room.js and the rules engines
+│   ├── unit/                        ← Node unit tests: room.js, every rules engine, shared fuzz harness
 │   ├── peerjs-mock.js               ← BroadcastChannel-based PeerJS mock (no WebRTC)
-│   ├── poker.spec.js                ← Playwright E2E tests — Poker
-│   └── sevens.spec.js               ← Playwright E2E tests — Sevens
+│   ├── trick-helpers.js             ← shared helpers for the Hearts / Spades specs
+│   └── <slug>.spec.js               ← Playwright E2E tests, one per game
 │
 └── .github/
     └── workflows/
@@ -424,7 +426,7 @@ games/
 
 ### How the Code Is Split
 
-Each game page loads five classic scripts in order: `peerjs.min.js`, `qrcode.min.js`, `room.js`, `<game>-logic.js`, `<game>-game.js`.
+Each multiplayer page (via `GameRoom.astro`) loads classic scripts in this order: `peerjs.min.js`, `qrcode.min.js`, `cards.js`, `room.js`, any shared family engine (e.g. `rummy-core.js`, `tricks-core.js`), then `<game>-logic.js` and `<game>-game.js`. The table below covers the original two games; the others follow the same `*-logic.js` / `*-game.js` split.
 
 | File | Global | Responsibility |
 |------|--------|----------------|
@@ -440,7 +442,7 @@ Each game page loads five classic scripts in order: `peerjs.min.js`, `qrcode.min
 
 ### Prerequisites
 
-- **Node.js ≥ 22.12.0** — required by Astro 6 ([nvm](https://github.com/nvm-sh/nvm) recommended)
+- **Node.js ≥ 22.23.4** — required by Astro 7 ([nvm](https://github.com/nvm-sh/nvm) recommended)
 - **npm** — bundled with Node.js
 
 ```bash
@@ -499,10 +501,9 @@ npx playwright install chromium   # first time only
 
 ```
 tests/
-├── unit/                # Node unit tests (rules engines + room redaction)
+├── unit/                # Node unit tests (rules engines, fuzz harness, room redaction)
 ├── peerjs-mock.js       # Replaces window.Peer — BroadcastChannel as transport
-├── poker.spec.js        # Playwright tests — Poker
-└── sevens.spec.js       # Playwright tests — Sevens
+└── <slug>.spec.js       # Playwright tests — one per game
 ```
 
 **How the mock works:**  
@@ -540,13 +541,9 @@ Every pull request runs the unit and E2E tests. Every push to `main`:
 
 ## ➕ Adding a New Game
 
-The project is designed to be extended with new games:
+The project is designed to be extended with new games. The full step-by-step guide — registering the game in `src/data/games.ts`, picking a family engine to reuse, the engine interface, the hidden-information checklist and the tests to add — is in **[CONTRIBUTING.md → Adding a New Game](CONTRIBUTING.md#adding-a-new-game)**.
 
-1. **Create the page** at `src/pages/<game-name>/index.astro` — copy `sevens/index.astro` (keep the lobby / waiting room element IDs that `room.js` uses).
-2. **Write the rules** in `public/<game-name>-logic.js` — pure functions on a state object, no DOM. Return `{ ok, error }` from the action handler and reject anything illegal.
-3. **Write the UI** in `public/<game-name>-game.js` and call `Room.init({...})` — see the config list at the top of `room.js`.
-4. **Add a card** on `src/pages/index.astro` and a link in `src/layouts/Layout.astro`.
-5. **Add tests**: unit tests in `tests/unit/` and an E2E spec in `tests/`.
+In short: add an entry to `src/data/games.ts` (the home page and nav pick it up), write `public/<slug>-logic.js` (pure rules, no DOM) and `public/<slug>-game.js` (UI calling `Room.init`), create `src/pages/<slug>/index.astro` with `<GameRoom>`, and add unit + E2E tests. Then document the rules in this README.
 
 ---
 
@@ -554,7 +551,7 @@ The project is designed to be extended with new games:
 
 | Topic | Note |
 |-------|------|
-| **No AI opponents** | The games require 2–4 real human players. If a player drops out of Poker they are folded and removed at the next hand; in Sevens their cards are dealt to the remaining players. |
+| **No AI opponents** | Every multiplayer game needs real human players (see each game's player count above); only Klondike is single-player. What happens when someone leaves depends on the game — see each game's rules (e.g. Poker folds them, Sevens and Rummy redeal their cards, Hearts and Spades end). |
 | **Host-only authority** | All game logic runs in the host's browser. If the host disconnects, the session ends and players must create a new room. |
 | **Trust model** | Guests only receive their own cards, and the host rejects illegal actions, so a guest can't peek or cheat from devtools. The **host's** browser deals and holds everything, though, so the host could. This is a casual game among friends — not suitable for real-money play. |
 | **Restrictive networks** | No TURN relay is configured, so players behind strict NATs or some mobile/corporate networks may fail to connect. Add TURN servers via `window.PEER_CONFIG.config.iceServers` if needed. |
