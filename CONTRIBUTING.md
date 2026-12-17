@@ -24,7 +24,7 @@ This document is the primary reference for **developers and AI coding sessions**
 
 | Tool | Version |
 |------|---------|
-| Node.js | ≥ 22.12.0 (see `.nvmrc`) |
+| Node.js | ≥ 22.23.4 (see `.nvmrc`) |
 | npm | bundled with Node |
 | Playwright browsers | Chromium — install with `npx playwright install chromium` |
 
